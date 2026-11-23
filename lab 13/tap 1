@@ -1,1 +1,24 @@
+def divide_inputs(a_text, b_text):
+    result = None
+    try:
+        a = float(a_text)
+        b = float(b_text)
+        result = a / b
+    except ValueError:
+        print(f"Қате (ValueError): санға түрлендіру мүмкін емес (a='{a_text}', b='{b_text}')")
+        return None
+    except ZeroDivisionError:
+        print("Қате (ZeroDivisionError): нөлге бөлуге болмайды")
+        return None
+    else:
+        return result
+    finally:
+        print("Бөлу амалын тексеру аяқталды")
 
+
+if __name__ == "__main__":
+    print("Тест 1 (қалыпты):", divide_inputs("12", "4"))      # 3.0
+    print("Тест 2 (нөлге бөлу):", divide_inputs("7", "0"))       # None
+    print("Тест 3 (қате мәтін):", divide_inputs("x", "2"))      # None
+    print("Тест 4 (шекаралық 0):", divide_inputs("0", "5"))     # 0.0
+    print("Тест 5 (бос жол):", divide_inputs("", "5"))         # None
