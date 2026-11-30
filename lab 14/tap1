@@ -1,1 +1,26 @@
+# test_module.py
+import unittest
+from module import age_group
 
+
+class TestAgeGroup(unittest.TestCase):
+    def test_normal(self):
+        self.assertEqual(age_group(12), "бала")
+        self.assertEqual(age_group(30), "ересек")
+        self.assertEqual(age_group(70), "егде")
+
+    def test_boundaries(self):
+        self.assertEqual(age_group(0), "бала")
+        self.assertEqual(age_group(17), "бала")
+        self.assertEqual(age_group(18), "ересек")
+        self.assertEqual(age_group(65), "егде")
+
+    def test_invalid_cases(self):
+        with self.assertRaises(ValueError):
+            age_group(-1)
+        with self.assertRaises(TypeError):
+            age_group("20")
+
+
+if __name__ == "__main__":
+    unittest.main()
