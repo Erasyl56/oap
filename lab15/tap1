@@ -1,1 +1,152 @@
+# -*- coding: utf-8 -*-
 
+ALLOWED_OPTIONS = {"A", "B", "C", "D"}
+
+
+def parse_and_validate_answers(raw_answers: str, expected_length: int | None = None) -> list[str]:
+    """Жауаптар жолын тексеріп, тазартылған бас әріптер тізіміне айналдырады."""
+    if not raw_answers or not raw_answers.strip():
+        raise ValueError("Қате: Жауаптар жолы бос болмауы тиіс!")
+
+    # Бос орынмен немесе үтірмен бөлінген жауаптарды қолдау
+    normalized = raw_answers.replace(",", " ").upper().split()
+    if not normalized:
+        raise ValueError("Қате: Жауаптар табылмады!")
+
+    for item in normalized:
+        if item not in ALLOWED_OPTIONS:
+            raise ValueError(
+                f"Қате: '{item}' жарамсыз нұсқа! Тек {', '.join(sorted(ALLOWED_OPTIONS))} әріптерін қолданыңыз."
+            )
+
+    if expected_length is not None and len(normalized) != expected_length:
+        raise ValueError(
+            f"Қате: Жауап саны ({len(normalized)}) кілт ұзындығына ({expected_length}) сәйкес келмейді!"
+        )
+
+    return normalized
+
+
+def determine_level(percentage: float) -> str:
+    """Пайыздық көрсеткіш бойынша нәтиже деңгейін анықтайды."""
+    if not (0.0 <= percentage <= 100.0):
+        raise ValueError("Қате: Пайыз 0 мен 100 аралығында болуы тиіс!")
+    if percentage >= 80.0:
+        return "Жоғары"
+    if percentage >= 50.0:
+        return "Орташа"
+    return "Төмен"
+
+
+def evaluate_participant(
+    name: str,
+    raw_answers: str,
+    answer_key: list[str],
+    records: dict[str, dict],
+    allow_update: bool = False,
+) -> dict:
+    """Қатысушының ұпайын, пайызын және деңгейін есептеп сақтайды."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Қате: Қатысушының аты бос болмауы тиіс!")
+    if not answer_key:
+        raise ValueError("Қате: Алдымен дұрыс жауаптар кілтін (1-тармақ) енгізіңіз!")
+
+    existed = clean_name in records
+    if not allow_update and existed:
+        raise ValueError(
+            f"Қате: '{clean_name}' бұрын тіркелген. Жауабын өзгерту үшін 3-тармақты таңдаңыз."
+        )
+    if allow_update and not existed:
+        raise KeyError(f"Қате: '{clean_name}' есімді қатысушы табылмады!")
+
+    answers = parse_and_validate_answers(raw_answers, expected_length=len(answer_key))
+    score = sum(1 for expected, actual in zip(answer_key, answers) if expected == actual)
+    percentage = round((score / len(answer_key)) * 100.0, 2)
+    level = determine_level(percentage)
+
+    entry = {
+        "answers": answers,
+        "score": score,
+        "total": len(answer_key),
+        "percentage": percentage,
+        "level": level,
+    }
+    records[clean_name] = entry
+    return entry
+
+
+def print_summary(answer_key: list[str], records: dict[str, dict]) -> None:
+    """Барлық талданған нәтижелерді экранға шығарады."""
+    if not answer_key:
+        print("Жауап кілті әлі орнатылмаған.\n")
+        return
+    if not records:
+        print("Әлі ешбір қатысушының нәтижесі талданбаған.\n")
+        return
+
+    print(f"\nЖауап кілті ({len(answer_key)} сұрақ): {' '.join(answer_key)}")
+    print("-" * 62)
+    print(f"{'№':<3} {'Қатысушы':<18} {'Ұпай':<10} {'Пайыз':<10} {'Деңгей'}")
+    print("-" * 62)
+    for idx, (name, data) in enumerate(records.items(), start=1):
+        score_str = f"{data['score']}/{data['total']}"
+        pct_str = f"{data['percentage']:.2f}%"
+        print(f"{idx:<3} {name:<18} {score_str:<10} {pct_str:<10} {data['level']}")
+    print("-" * 62)
+
+    avg_pct = sum(item["percentage"] for item in records.values()) / len(records)
+    print(f"Қатысушылар саны: {len(records)} | Орташа көрсеткіш: {avg_pct:.2f}%\n")
+
+
+def main() -> None:
+    """Бағдарламаның негізгі мәзірі."""
+    answer_key: list[str] = []
+    records: dict[str, dict] = {}
+
+    while True:
+        print("=== ТЕСТ НӘТИЖЕЛЕРІН ТАЛДАУ ===")
+        print("1. Дұрыс жауаптар кілтін енгізу")
+        print("2. Қатысушы жауабын талдау")
+        print("3. Қатысушы жауабын түзету және қайта есептеу")
+        print("4. Нәтижелерді шығару")
+        print("5. Шығу")
+
+        choice = input("Таңдаңыз (1-5): ").strip()
+
+        if choice == "1":
+            raw_key = input("Кілт жауаптарын енгізіңіз (мыс: A B C D): ")
+            try:
+                answer_key = parse_and_validate_answers(raw_key)
+                records.clear()
+                print(f"Кілт сақталды ({len(answer_key)} сұрақ). Алдыңғы нәтижелер тазартылды.\n")
+            except ValueError as err:
+                print(f"{err}\n")
+
+        elif choice in ("2", "3"):
+            is_update = choice == "3"
+            name = input("Қатысушының аты-жөні: ")
+            raw_ans = input("Жауаптары: ")
+            try:
+                res = evaluate_participant(name, raw_ans, answer_key, records, allow_update=is_update)
+                action = "Қайта есептелді" if is_update else "Есептелді"
+                print(
+                    f"{action}: {res['score']}/{res['total']} ұпай "
+                    f"({res['percentage']:.2f}%), деңгейі — {res['level']}.\n"
+                )
+            except (ValueError, KeyError) as err:
+                print(f"{err}\n")
+
+        elif choice == "4":
+            print_summary(answer_key, records)
+
+        elif choice == "5":
+            print("Бағдарлама аяқталды.")
+            break
+
+        else:
+            print("Қате таңдау! 1 мен 5 аралығындағы санды енгізіңіз.\n")
+
+
+if __name__ == "__main__":
+    main()
